@@ -3,7 +3,9 @@ package model;
 import output.Output;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 
 public abstract class Business {
@@ -14,6 +16,8 @@ public abstract class Business {
     private String type;
     private final List<Worker> workers = new ArrayList<>();
     private final List<Department> departments = new ArrayList<>();
+    // Observer pattern: this business is a "subject" and notifies its listeners.
+    private final CopyOnWriteArrayList<BusinessListener> listeners = new CopyOnWriteArrayList<>();
 
     public String getType() {
         return type;
@@ -97,6 +101,38 @@ public abstract class Business {
         }
 
         departments.add(department);
+
+        for (BusinessListener listener : listeners) {
+            listener.onDepartmentAdded(this, department);
+        }
+    }
+
+    public void removeDepartment(Department department) {
+        if (department == null) {
+            throw new IllegalArgumentException("Department cannot be null.");
+        }
+        if (!departments.remove(department)) {
+            throw new IllegalArgumentException("Department is not part of this business.");
+        }
+
+        for (BusinessListener listener : listeners) {
+            listener.onDepartmentRemoved(this, department);
+        }
+    }
+
+    public List<Department> getDepartments() {
+        return Collections.unmodifiableList(departments);
+    }
+
+    public void addListener(BusinessListener listener) {
+        if (listener == null) {
+            throw new IllegalArgumentException("Listener cannot be null.");
+        }
+        listeners.addIfAbsent(listener);
+    }
+
+    public void removeListener(BusinessListener listener) {
+        listeners.remove(listener);
     }
 
     public void open(Output output) {

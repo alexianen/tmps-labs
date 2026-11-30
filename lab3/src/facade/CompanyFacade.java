@@ -6,26 +6,21 @@ import factory.GeneralBusinessFactory;
 import factory.ITCompanyFactory;
 import factory.RestaurantFactory;
 import model.Business;
+import model.BusinessListener;
 import model.Company;
 import model.Department;
+import model.ReportStrategy;
 import output.Output;
+
+import java.util.List;
 
 /**
  * Facade pattern: one simple entry point to the whole subsystem.
- * The client (Main) no longer needs to know about the factories,
- * the Department builder or the Company singleton.
+ * The commands and Main talk only to this class, never to factories,
+ * the Department builder or the Company singleton directly.
  */
-
 public class CompanyFacade {
     private final Company company = Company.getInstance();
-    private final Output output;
-
-    public CompanyFacade(Output output) {
-        if (output == null) {
-            throw new IllegalArgumentException("Output cannot be null.");
-        }
-        this.output = output;
-    }
 
     /** Picks the right factory, creates the business and registers it with the company. */
     public Business openBusiness(BusinessType type, String name, String location,
@@ -46,9 +41,13 @@ public class CompanyFacade {
         return business;
     }
 
-    /** Builds a department with the Builder and adds it to the business. */
-    public void addDepartment(Business business, String departmentName, int numWorkers,
-                              String manager, double budget, String socialMedia) {
+    public void removeBusiness(Business business) {
+        company.removeBusiness(business);
+    }
+
+    /** Builds a department with the Builder, adds it to the business and returns it. */
+    public Department addDepartment(Business business, String departmentName, int numWorkers,
+                                    String manager, double budget, String socialMedia) {
         Department department = new Department.Builder()
                 .depName(departmentName)
                 .numWorkers(numWorkers)
@@ -58,9 +57,27 @@ public class CompanyFacade {
                 .build();
 
         business.addDepartment(department);
+        return department;
     }
 
-    public void printReport() {
-        company.printBusinesses(output);
+    public void removeDepartment(Business business, Department department) {
+        business.removeDepartment(department);
+    }
+
+    public List<Business> getBusinesses() {
+        return company.getBusinesses();
+    }
+
+    /** Observer: subscribe to events from the company and all of its businesses. */
+    public void addListener(BusinessListener listener) {
+        company.addListener(listener);
+    }
+
+    /** Strategy: the caller decides the report format by passing a strategy. */
+    public void printReport(ReportStrategy strategy, Output output) {
+        if (strategy == null) {
+            throw new IllegalArgumentException("Report strategy is required.");
+        }
+        strategy.print(company.getBusinesses(), output);
     }
 }
